@@ -1,8 +1,11 @@
 import { Suspense } from "react";
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { getCurrentUser } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { formatRange } from "@/lib/format";
 import LogoutButton from "@/components/logout-button";
+import CancelButton from "@/components/cancel-button";
 
 // Home page. The outer part has no request data, so Next.js can send it
 // instantly. Everything that reads the session cookie or the database sits
@@ -23,11 +26,18 @@ async function Dashboard() {
   const user = await getCurrentUser();
   if (!user) redirect("/login");
 
-  // Facilities come straight from the PostgreSQL database.
-  const facilities = await prisma.facility.findMany({
-    where: { isActive: true },
-    orderBy: { name: "asc" },
-  });
+  // Facilities and this user's upcoming bookings come from PostgreSQL.
+  const [facilities, myReservations] = await Promise.all([
+    prisma.facility.findMany({
+      where: { isActive: true },
+      orderBy: { name: "asc" },
+    }),
+    prisma.reservation.findMany({
+      where: { userId: user.id, status: "ACTIVE", endTime: { gt: new Date() } },
+      include: { facility: { select: { name: true } } },
+      orderBy: { startTime: "asc" },
+    }),
+  ]);
 
   return (
     <div className="flex flex-col gap-8">
@@ -43,21 +53,47 @@ async function Dashboard() {
       </section>
 
       <section>
-        <h2 className="mb-4 text-xl font-semibold">Shared facilities</h2>
+        <h2 className="mb-4 text-xl font-semibold">My upcoming reservations</h2>
+        {myReservations.length === 0 ? (
+          <p className="text-sm text-zinc-500">You have no upcoming reservations.</p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {myReservations.map((reservation) => (
+              <li
+                key={reservation.id}
+                className="flex items-center justify-between rounded-lg border border-zinc-200 px-4 py-3 dark:border-zinc-800"
+              >
+                <div>
+                  <p className="font-medium">{reservation.facility.name}</p>
+                  <p className="text-sm text-zinc-500">
+                    {formatRange(reservation.startTime, reservation.endTime)}
+                  </p>
+                </div>
+                <CancelButton reservationId={reservation.id} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section>
+        <h2 className="mb-4 text-xl font-semibold">Book a facility</h2>
         <ul className="grid gap-4 sm:grid-cols-2">
           {facilities.map((facility) => (
-            <li
-              key={facility.id}
-              className="rounded-lg border border-zinc-200 p-4 dark:border-zinc-800"
-            >
-              <p className="font-medium">{facility.name}</p>
-              {facility.description && (
-                <p className="text-sm text-zinc-500">{facility.description}</p>
-              )}
+            <li key={facility.id}>
+              <Link
+                href={`/facilities/${facility.id}`}
+                className="block rounded-lg border border-zinc-200 p-4 hover:border-zinc-400 dark:border-zinc-800 dark:hover:border-zinc-600"
+              >
+                <p className="font-medium">{facility.name}</p>
+                {facility.description && (
+                  <p className="text-sm text-zinc-500">{facility.description}</p>
+                )}
+                <p className="mt-2 text-sm font-medium">Book →</p>
+              </Link>
             </li>
           ))}
         </ul>
-        <p className="mt-4 text-sm text-zinc-500">Booking is coming in the next step.</p>
       </section>
     </div>
   );

@@ -1,4 +1,4 @@
-import { getCurrentUser } from "@/lib/auth";
+import { requireUser } from "@/lib/authorization";
 import { prisma } from "@/lib/prisma";
 import { findOverlappingReservation, isOverlapError } from "@/lib/reservations";
 
@@ -9,10 +9,9 @@ const ALREADY_BOOKED = {
 // GET /api/reservations
 // The logged-in user's upcoming active reservations.
 export async function GET() {
-  const user = await getCurrentUser();
-  if (!user) {
-    return Response.json({ error: "Not logged in." }, { status: 401 });
-  }
+  const auth = await requireUser();
+  if (!auth.ok) return auth.response;
+  const user = auth.user;
 
   const reservations = await prisma.reservation.findMany({
     where: { userId: user.id, status: "ACTIVE", endTime: { gt: new Date() } },
@@ -27,10 +26,9 @@ export async function GET() {
 // Body (JSON): { "facilityId": 1, "startTime": "<ISO date>", "endTime": "<ISO date>" }
 export async function POST(request: Request) {
   // 1. Must be logged in.
-  const user = await getCurrentUser();
-  if (!user) {
-    return Response.json({ error: "Not logged in." }, { status: 401 });
-  }
+  const auth = await requireUser();
+  if (!auth.ok) return auth.response;
+  const user = auth.user;
 
   // 2. Read and validate the body.
   let body: unknown;

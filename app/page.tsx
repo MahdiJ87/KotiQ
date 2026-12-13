@@ -1,7 +1,6 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { redirect } from "next/navigation";
-import { getCurrentUser } from "@/lib/auth";
+import { requireUserPage } from "@/lib/authorization";
 import { prisma } from "@/lib/prisma";
 import { formatRange } from "@/lib/format";
 import LogoutButton from "@/components/logout-button";
@@ -22,9 +21,8 @@ export default function HomePage() {
 }
 
 async function Dashboard() {
-  // Not logged in? Send the visitor to the login page.
-  const user = await getCurrentUser();
-  if (!user) redirect("/login");
+  // Not logged in? requireUserPage sends the visitor to the login page.
+  const user = await requireUserPage();
 
   // Facilities and this user's upcoming bookings come from PostgreSQL.
   const [facilities, myReservations] = await Promise.all([

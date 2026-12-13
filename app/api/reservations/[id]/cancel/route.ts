@@ -1,4 +1,4 @@
-import { getCurrentUser } from "@/lib/auth";
+import { requireUser } from "@/lib/authorization";
 import { prisma } from "@/lib/prisma";
 
 // POST /api/reservations/:id/cancel
@@ -8,10 +8,9 @@ export async function POST(
   _request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const user = await getCurrentUser();
-  if (!user) {
-    return Response.json({ error: "Not logged in." }, { status: 401 });
-  }
+  const auth = await requireUser();
+  if (!auth.ok) return auth.response;
+  const user = auth.user;
 
   const { id } = await params;
   const reservationId = Number(id);

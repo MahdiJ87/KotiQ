@@ -3,7 +3,6 @@ import Link from "next/link";
 import { requireUserPage } from "@/lib/authorization";
 import { prisma } from "@/lib/prisma";
 import { formatRange } from "@/lib/format";
-import LogoutButton from "@/components/logout-button";
 import CancelButton from "@/components/cancel-button";
 
 // Home page. The outer part has no request data, so Next.js can send it
@@ -12,7 +11,7 @@ import CancelButton from "@/components/cancel-button";
 export default function HomePage() {
   return (
     <main className="mx-auto w-full max-w-3xl flex-1 px-6 py-10">
-      <h1 className="mb-8 text-3xl font-bold">KotiQ</h1>
+      <h1 className="mb-8 text-3xl font-bold">Home</h1>
       <Suspense fallback={<p className="text-zinc-500">Loading…</p>}>
         <Dashboard />
       </Suspense>
@@ -39,15 +38,12 @@ async function Dashboard() {
 
   return (
     <div className="flex flex-col gap-8">
-      <section className="flex items-center justify-between rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
-        <div>
-          <p className="font-semibold">Welcome, {user.name}</p>
-          <p className="text-sm text-zinc-500">
-            {user.email} · {user.role}
-            {user.apartmentNumber ? ` · Apartment ${user.apartmentNumber}` : ""}
-          </p>
-        </div>
-        <LogoutButton />
+      <section className="rounded-lg border border-zinc-200 p-4 dark:border-zinc-800">
+        <p className="font-semibold">Welcome, {user.name}</p>
+        <p className="text-sm text-zinc-500">
+          {user.email} · {user.role}
+          {user.apartmentNumber ? ` · Apartment ${user.apartmentNumber}` : ""}
+        </p>
       </section>
 
       <section>

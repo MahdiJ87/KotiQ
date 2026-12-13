@@ -1,189 +1,87 @@
-# KotiQ API Specification
+# KotiQ API Reference
 
-## Authentication
+All endpoints are under `/api`, send and receive JSON, and use the session
+cookie `kotiq_session` (set by login). Errors always look like
+`{ "error": "message" }`.
 
-### Login
+Status codes used:
 
-POST /api/auth/login
-
-Purpose:
-Authenticate a user and create a session.
-
-Request:
-
-{
-  "email": "mahdi@example.com",
-  "password": "password123"
-}
-
-Response:
-
-{
-  "user": {
-    "id": 1,
-    "name": "Mahdi",
-    "role": "RESIDENT"
-  }
-}
+| Code | Meaning |
+|------|---------|
+| 200 | OK |
+| 201 | Created |
+| 400 | Invalid input |
+| 401 | Not logged in |
+| 403 | Logged in, but not allowed (e.g. not an admin) |
+| 404 | Not found |
+| 409 | Conflict (time already booked, email already used) |
 
 ---
 
-### Logout
+## Authentication
 
-POST /api/auth/logout
+### POST /api/auth/login
+Body: `{ "email": "aino@example.com", "password": "..." }`
+200: `{ "user": { "id", "name", "email", "role", "apartmentNumber" } }` and sets the cookie.
+401: `"Invalid email or password."` (the same message for every failure).
 
-Purpose:
-Terminate the current user session.
+### POST /api/auth/logout
+Deletes the session and the cookie. Always 200 `{ "ok": true }`.
 
-Response:
+### GET /api/auth/me
+200: `{ "user": { ... } }` · 401 if not logged in.
 
-{
-  "success": true
-}
+---
 
---------------------------------------------------
+## Reservations (logged-in users)
 
-## Facilities
+### GET /api/reservations
+The current user's upcoming active reservations, with facility `{ id, name }`.
 
-### Get All Facilities
+### POST /api/reservations
+Body: `{ "facilityId": 1, "startTime": "2026-12-20T16:00:00.000Z", "endTime": "2026-12-20T17:00:00.000Z" }`
+201: `{ "reservation": { ... } }`
+400: invalid input, end not after start, or start in the past · 404: facility not found
+409: `"This time is already booked. Please choose another time."`
 
-GET /api/facilities
+### POST /api/reservations/:id/cancel
+Own reservation, or any reservation for an admin. Sets status `CANCELLED`.
+Calling it again is harmless (idempotent). 403 for someone else's reservation.
 
-Purpose:
-Retrieve all available facilities.
+### GET /api/facilities/:id/reservations?from=ISO&to=ISO
+Booked times of one facility (range max 31 days):
+`{ "reservations": [ { "id", "startTime", "endTime", "isMine" } ] }`.
+Other residents' names are never returned.
 
-Response:
-
-[
-  {
-    "id": 1,
-    "name": "Sauna",
-    "description": "Shared building sauna"
-  }
-]
-
---------------------------------------------------
-
-## Reservations
-
-### Get Reservations
-
-GET /api/reservations
-
-Purpose:
-Retrieve reservations.
-
-Response:
-
-[
-  {
-    "id": 1,
-    "facilityId": 1,
-    "userId": 1,
-    "startTime": "2026-10-20T18:00:00",
-    "endTime": "2026-10-20T19:00:00"
-  }
-]
-
---------------------------------------------------
-
-### Create Reservation
-
-POST /api/reservations
-
-Purpose:
-Create a new facility reservation.
-
-Request:
-
-{
-  "facilityId": 1,
-  "startTime": "2026-10-20T18:00:00",
-  "endTime": "2026-10-20T19:00:00"
-}
-
-Success Response:
-
-{
-  "success": true
-}
-
-Failure Response:
-
-{
-  "success": false,
-  "message": "Time slot already booked."
-}
-
---------------------------------------------------
-
-### Delete Reservation
-
-DELETE /api/reservations/:id
-
-Purpose:
-Cancel an existing reservation.
-
-Response:
-
-{
-  "success": true
-}
-
---------------------------------------------------
+---
 
 ## Announcements
 
-### Get Announcements
+### GET /api/announcements (logged-in users)
+Current (not archived) announcements, newest first:
+`{ "announcements": [ { "id", "title", "content", "createdAt", "author": { "name" } } ] }`
 
-GET /api/announcements
+### POST /api/announcements (admin)
+Body: `{ "title": "Sauna maintenance", "content": "Closed on Friday." }`
+Title 1–120 characters, content 1–5000. The author is always the logged-in admin.
+201: `{ "announcement": { ... } }`
 
-Purpose:
-Retrieve all announcements.
+### POST /api/announcements/:id/archive (admin)
+Hides the announcement from residents. Idempotent. 404 if it does not exist.
 
-Response:
+---
 
-[
-  {
-    "id": 1,
-    "title": "Elevator Maintenance",
-    "content": "Maintenance scheduled for Saturday."
-  }
-]
+## Admin: residents
 
---------------------------------------------------
+### GET /api/admin/residents (admin)
+`{ "residents": [ { "id", "name", "email", "apartmentNumber", "isActive", "createdAt" } ] }`
 
-### Create Announcement
+### POST /api/admin/residents (admin)
+Body: `{ "name": "Aino Virtanen", "email": "aino@example.com", "apartmentNumber": "A 12", "password": "first-password" }`
+Email is lowercased; password 8–72 bytes, stored as a bcrypt hash (cost 12).
+201: `{ "resident": { ... } }` · 409: `"A user with this email already exists."`
 
-POST /api/announcements
-
-Purpose:
-Create an announcement.
-
-Request:
-
-{
-  "title": "Water Shutdown",
-  "content": "Water will be unavailable on Monday."
-}
-
-Response:
-
-{
-  "success": true
-}
-
---------------------------------------------------
-
-### Delete Announcement
-
-DELETE /api/announcements/:id
-
-Purpose:
-Remove an announcement.
-
-Response:
-
-{
-  "success": true
-}
+### POST /api/admin/residents/:id/status (admin)
+Body: `{ "isActive": false }` or `{ "isActive": true }`.
+Deactivating also logs the resident out and cancels their upcoming reservations:
+`{ "resident": { ... }, "cancelledReservations": 2 }`. Admin accounts cannot be changed here (404).

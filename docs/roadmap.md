@@ -1,60 +1,46 @@
 # KotiQ Development Roadmap
 
-## Phase 1
-Requirements and Architecture
+Status on 15 December 2026 (final hand-in).
 
-Completed
+## Phase 1 – Requirements and architecture — Done
+- README, requirements, architecture, database design, API design
 
-- README
-- Requirements
-- Architecture
-- Database Design
-- API Design
+## Phase 2 – Environment setup — Done
+- Node.js, Git, VS Code, PostgreSQL, GitHub
 
-## Phase 2
-Environment Setup
+## Phase 3 – Project initialization — Done
+- Next.js 16 project, Prisma 7, PostgreSQL database `kotiq_dev`
+- Migrations: tables, reservation rules (exclusion constraint), sessions
+- Seed: 4 facilities and 1 admin user
 
-- Node.js
-- Git
-- VS Code
-- PostgreSQL
-- GitHub
+## Phase 4 – Authentication — Done
+- Login with bcrypt, database sessions, logout, current user
+- Authorization helpers `requireUser` / `requireAdmin` (401 / 403)
 
-## Phase 3
-Project Initialization
+## Phase 5 – Facilities — Done
+- Facility list on the home page, booking page per facility with booked times
 
-- Create Next.js project
-- Install dependencies
-- Configure database
+## Phase 6 – Reservations — Done
+- Create, list and cancel reservations
+- Overlap prevention in the API and in PostgreSQL
+- Admin view of all upcoming reservations
 
-## Phase 4
-Authentication
+## Phase 7 – Announcements — Done
+- Residents read current announcements (home page shows the latest 3)
+- Admin publishes and archives announcements
 
-- Login
-- Session management
-- User roles
+## Phase 8 – Resident accounts — Done (added during the project)
+- Admin creates residents, deactivates and reactivates them
 
-## Phase 5
-Facilities
+## Phase 9 – Deployment — Not done
+- Postponed: the course hand-in is the repository. The app runs locally.
+- Plan: hosted PostgreSQL, Vercel, environment variables, `prisma migrate deploy`, seed the admin.
 
-- Facility list
-- Facility details
-
-## Phase 6
-Reservations
-
-- Create reservation
-- Cancel reservation
-- Prevent overlaps
-
-## Phase 7
-Announcements
-
-- View announcements
-- Admin announcement management
-
-## Phase 8
-Deployment
-
-- Production database
-- Vercel deployment
+## Postponed on purpose (future work)
+- Deployment (see above)
+- Residents changing their own password
+- Editing announcements (archive is supported)
+- Managing facilities from the admin UI
+- Opening hours and booking limits per resident
+- Multi-building support
+- Automated tests

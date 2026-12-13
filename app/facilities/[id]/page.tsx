@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
-import { notFound, redirect } from "next/navigation";
-import { getCurrentUser } from "@/lib/auth";
+import { notFound } from "next/navigation";
+import { requireUserPage } from "@/lib/authorization";
 import { prisma } from "@/lib/prisma";
 import BookingPanel from "@/components/booking-panel";
 
@@ -21,8 +21,7 @@ export default function FacilityPage({ params }: { params: Promise<{ id: string 
 }
 
 async function FacilityBooking({ params }: { params: Promise<{ id: string }> }) {
-  const user = await getCurrentUser();
-  if (!user) redirect("/login");
+  await requireUserPage(); // not logged in -> login page
 
   const { id } = await params;
   const facilityId = Number(id);

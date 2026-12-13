@@ -2,7 +2,8 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { requireUserPage } from "@/lib/authorization";
 import { prisma } from "@/lib/prisma";
-import { formatRange } from "@/lib/format";
+import { formatDateTime, formatRange } from "@/lib/format";
+import { getCurrentAnnouncements } from "@/lib/announcements";
 import CancelButton from "@/components/cancel-button";
 
 // Home page. The outer part has no request data, so Next.js can send it
@@ -24,7 +25,8 @@ async function Dashboard() {
   const user = await requireUserPage();
 
   // Facilities and this user's upcoming bookings come from PostgreSQL.
-  const [facilities, myReservations] = await Promise.all([
+  // The three queries do not depend on each other, so they run at the same time.
+  const [facilities, myReservations, latestAnnouncements] = await Promise.all([
     prisma.facility.findMany({
       where: { isActive: true },
       orderBy: { name: "asc" },
@@ -34,6 +36,7 @@ async function Dashboard() {
       include: { facility: { select: { name: true } } },
       orderBy: { startTime: "asc" },
     }),
+    getCurrentAnnouncements(3),
   ]);
 
   return (
@@ -44,6 +47,30 @@ async function Dashboard() {
           {user.email} · {user.role}
           {user.apartmentNumber ? ` · Apartment ${user.apartmentNumber}` : ""}
         </p>
+      </section>
+
+      <section>
+        <div className="mb-4 flex items-baseline justify-between">
+          <h2 className="text-xl font-semibold">Latest announcements</h2>
+          <Link href="/announcements" className="text-sm hover:underline">
+            All announcements →
+          </Link>
+        </div>
+        {latestAnnouncements.length === 0 ? (
+          <p className="text-sm text-zinc-500">No announcements right now.</p>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {latestAnnouncements.map((announcement) => (
+              <li
+                key={announcement.id}
+                className="rounded-lg border border-zinc-200 px-4 py-3 dark:border-zinc-800"
+              >
+                <p className="font-medium">{announcement.title}</p>
+                <p className="text-sm text-zinc-500">{formatDateTime(announcement.createdAt)}</p>
+              </li>
+            ))}
+          </ul>
+        )}
       </section>
 
       <section>

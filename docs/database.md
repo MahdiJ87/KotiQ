@@ -1,100 +1,77 @@
 # KotiQ Database Design
 
-## Entity Relationship Overview
+PostgreSQL database, managed with Prisma ORM 7. The schema is in
+`prisma/schema.prisma`, the history of changes in `prisma/migrations/`.
+All timestamps are stored as `timestamptz` (an exact moment, independent of
+time zone); the app shows them in Europe/Helsinki time.
 
-User
-│
-├── creates
-│
-└── Reservation
+## Tables
 
-Facility
-│
-└── has many
-│
-└── Reservations
+### User
+A resident or an administrator.
 
-Announcement
-│
-└── created by
-│
-└── Administrator
+| Field | Type | Notes |
+|-------|------|-------|
+| id | Int, PK | auto-increment |
+| name | String | |
+| email | String, unique | always stored lowercase |
+| passwordHash | String | bcrypt hash, cost 12; the password itself is never stored |
+| role | enum RESIDENT / ADMIN | default RESIDENT |
+| apartmentNumber | String? | e.g. "A 12" |
+| isActive | Boolean | false = deactivated, cannot log in |
+| createdAt, updatedAt | timestamptz | |
 
----
+### Facility
+| Field | Type | Notes |
+|-------|------|-------|
+| id | Int, PK | |
+| name | String, unique | Sauna, Laundry Room, Drying Room, Gathering Room |
+| type | enum FacilityType | SAUNA, LAUNDRY_ROOM, DRYING_ROOM, GATHERING_ROOM |
+| description | String? | |
+| isActive | Boolean | |
 
-## User
+### Reservation
+| Field | Type | Notes |
+|-------|------|-------|
+| id | Int, PK | |
+| startTime, endTime | timestamptz | |
+| status | enum ACTIVE / CANCELLED | cancelled rows are kept as history |
+| cancelledAt | timestamptz? | |
+| userId | FK → User | onDelete Restrict |
+| facilityId | FK → Facility | onDelete Restrict |
 
-Represents a resident or administrator.
+Indexes: `(facilityId, startTime)` for availability queries, `(userId)` for "my reservations".
 
-### Fields
+Rules enforced by PostgreSQL (migration `reservation_rules`):
+- `CHECK (endTime > startTime)`
+- `EXCLUDE USING gist (facilityId WITH =, tstzrange(startTime, endTime, '[)') WITH &&) WHERE (status = 'ACTIVE')`
+  → two ACTIVE reservations of the same facility can never overlap.
+  `'[)'` means the end moment is not included, so 18:00–19:00 and 19:00–20:00 are allowed.
+  Needs the `btree_gist` extension.
 
-- id
-- name
-- email
-- passwordHash
-- role
-- createdAt
+### Announcement
+| Field | Type | Notes |
+|-------|------|-------|
+| id | Int, PK | |
+| title | String | max 120 characters (checked in the API) |
+| content | String | max 5000 characters (checked in the API) |
+| isArchived | Boolean | archived = hidden from residents |
+| authorId | FK → User | always the logged-in admin |
 
-### Role Values
+Index: `(isArchived, createdAt)` for "current announcements, newest first".
 
-- RESIDENT
-- ADMIN
+### Session
+| Field | Type | Notes |
+|-------|------|-------|
+| id | Int, PK | |
+| tokenHash | String, unique | SHA-256 of the cookie token |
+| expiresAt | timestamptz | 7 days after login |
+| userId | FK → User | onDelete Cascade |
 
----
+## Business rules
 
-## Facility
-
-Represents a shared apartment facility.
-
-### Fields
-
-- id
-- name
-- description
-- createdAt
-
-### Examples
-
-- Sauna
-- Laundry Room
-- Drying Room
-- Gathering Room
-
----
-
-## Reservation
-
-Represents a facility reservation.
-
-### Fields
-
-- id
-- userId
-- facilityId
-- startTime
-- endTime
-- createdAt
-
-### Business Rules
-
-- Reservation must belong to a user
-- Reservation must belong to a facility
-- Overlapping reservations are not allowed
-
----
-
-## Announcement
-
-Represents a building notice.
-
-### Fields
-
-- id
-- title
-- content
-- authorId
-- createdAt
-
-### Business Rules
-
-- Only administrators may create announcements
+- A reservation belongs to one user and one facility.
+- Overlapping active reservations of the same facility are impossible.
+- Only administrators create resident accounts and announcements.
+- Users are never deleted, only deactivated. Deactivating deletes their
+  sessions and cancels their upcoming reservations in one transaction.

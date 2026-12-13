@@ -27,6 +27,11 @@ function hashToken(token: string): string {
 // 1) makes a random token, 2) saves its hash in the Session table,
 // 3) sends the real token to the browser in an httpOnly cookie.
 export async function createSession(userId: number): Promise<void> {
+  // Housekeeping: remove sessions that have expired (for any user).
+  // Doing it here, on login, is cheap and needs no scheduled job: the table
+  // can never grow much bigger than the number of sessions from the last 7 days.
+  await prisma.session.deleteMany({ where: { expiresAt: { lt: new Date() } } });
+
   const token = randomBytes(32).toString("base64url");
   const expiresAt = new Date(Date.now() + SESSION_DURATION_MS);
 
@@ -87,4 +92,4 @@ export async function destroySession(): Promise<void> {
   }
 
   cookieStore.delete(SESSION_COOKIE_NAME);
-}
+}

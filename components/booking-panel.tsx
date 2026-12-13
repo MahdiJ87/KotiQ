@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { formatTime } from "@/lib/format";
 
 type BookedSlot = {
@@ -17,37 +17,50 @@ function todayString(): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
+// Asks the API for the booked times of one facility on one day.
+async function fetchSlots(facilityId: number, date: string): Promise<BookedSlot[]> {
+  const dayStart = new Date(`${date}T00:00`); // midnight, local time
+  const dayEnd = new Date(dayStart);
+  dayEnd.setDate(dayEnd.getDate() + 1);
+
+  const params = new URLSearchParams({
+    from: dayStart.toISOString(),
+    to: dayEnd.toISOString(),
+  });
+  const response = await fetch(`/api/facilities/${facilityId}/reservations?${params}`);
+  const data = await response.json().catch(() => null);
+  return response.ok && data ? data.reservations : [];
+}
+
 // Shows the booked times for the chosen day and a form to book a new time.
 export default function BookingPanel({ facilityId }: { facilityId: number }) {
   const [date, setDate] = useState(todayString);
   const [startTime, setStartTime] = useState("18:00");
   const [endTime, setEndTime] = useState("19:00");
-  const [slots, setSlots] = useState<BookedSlot[]>([]);
-  const [loadingSlots, setLoadingSlots] = useState(true);
+  // The loaded slots remember WHICH day they belong to.
+  const [loaded, setLoaded] = useState<{ date: string; slots: BookedSlot[] } | null>(null);
+  // Increased after a booking, to tell the effect below to load again.
+  const [reloadCount, setReloadCount] = useState(0);
   const [message, setMessage] = useState<{ text: string; ok: boolean } | null>(null);
   const [saving, setSaving] = useState(false);
 
-  // Load the booked times for the chosen day from the API.
-  const loadSlots = useCallback(async () => {
-    setLoadingSlots(true);
-    const dayStart = new Date(`${date}T00:00`); // midnight, local time
-    const dayEnd = new Date(dayStart);
-    dayEnd.setDate(dayEnd.getDate() + 1);
-
-    const params = new URLSearchParams({
-      from: dayStart.toISOString(),
-      to: dayEnd.toISOString(),
-    });
-    const response = await fetch(`/api/facilities/${facilityId}/reservations?${params}`);
-    const data = await response.json().catch(() => null);
-    setSlots(response.ok && data ? data.reservations : []);
-    setLoadingSlots(false);
-  }, [date, facilityId]);
-
-  // Reload whenever the chosen day changes.
+  // Load the booked times whenever the day changes (or after a booking).
+  // `ignore` protects against a slow old answer: if the user picks Monday,
+  // then quickly Tuesday, Monday's late answer is thrown away.
   useEffect(() => {
-    void loadSlots();
-  }, [loadSlots]);
+    let ignore = false;
+    fetchSlots(facilityId, date).then((slots) => {
+      if (!ignore) setLoaded({ date, slots });
+    });
+    return () => {
+      ignore = true;
+    };
+  }, [facilityId, date, reloadCount]);
+
+  // "Loading" is not stored separately: it is simply "the slots we have are
+  // not for the chosen day yet".
+  const loadingSlots = loaded?.date !== date;
+  const slots = loaded?.slots ?? [];
 
   async function book() {
     setMessage(null);
@@ -71,7 +84,7 @@ export default function BookingPanel({ facilityId }: { facilityId: number }) {
       }
 
       setMessage({ text: "Booked!", ok: true });
-      await loadSlots();
+      setReloadCount((count) => count + 1); // load the day's slots again
     } catch {
       setMessage({ text: "Could not reach the server.", ok: false });
     } finally {

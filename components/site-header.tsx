@@ -7,6 +7,7 @@ type NavLink = { href: string; label: string };
 // Links every logged-in user sees.
 const residentLinks: NavLink[] = [
   { href: "/", label: "Home" },
+  { href: "/announcements", label: "Announcements" },
 ];
 
 // Extra links only an admin sees.

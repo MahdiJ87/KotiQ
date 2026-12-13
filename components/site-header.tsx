@@ -13,6 +13,7 @@ const residentLinks: NavLink[] = [
 // Extra links only an admin sees.
 const adminLinks: NavLink[] = [
   { href: "/admin/residents", label: "Residents" },
+  { href: "/admin/reservations", label: "All reservations" },
 ];
 
 // The frame of the header: no request data, so it can be sent instantly.
